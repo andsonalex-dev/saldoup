@@ -2,24 +2,26 @@
 
 namespace App\Services\Finance;
 
-use App\Models\Account;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Repositories\Finance\RecurrencesRepository;
 use App\Services\Memberships\Permissions;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 class Recurrences
 {
+    public function __construct(private readonly RecurrencesRepository $repository) {}
+
     public function generate(User $u, Workspace $w, array $data): int
     {
         return DB::transaction(function () use ($u, $w, $data) {
             app(Permissions::class)->authorize($u, $w, 'transactions.create');
             $a = app(Ledger::class)->account($u, $w, (int) $data['account_id'], true);
-            Account::whereKey($a->id)->lockForUpdate()->first();
+            $this->repository->lockAccount($a);
             $data['amount'] = Money::normalize($data['amount'], true);
             $fingerprint = hash('sha256', json_encode($data));
-            $batch = DB::table('recurrence_batches')->where('workspace_id', $w->id)->where('idempotency_key', $data['idempotency_key'])->lockForUpdate()->first();
+            $batch = $this->repository->findBatchByKey($w, $data);
             if ($batch) {
                 abort_unless($batch->created_by === $u->id && $batch->payload_hash === $fingerprint, 422);
 
@@ -36,7 +38,7 @@ class Recurrences
                 app(Ledger::class)->transaction($u, $w, ['account_id' => $a->id, 'category_id' => $data['category_id'] ?? null, 'type' => $data['type'], 'status' => 'planned', 'description' => $data['description'], 'amount' => $data['amount'], 'date' => $date->toDateString(), 'idempotency_key' => hash('sha256', 'recurrence:'.$data['idempotency_key'].':'.$index)]);
                 $count++;
             }
-            $id = DB::table('recurrence_batches')->insertGetId(['workspace_id' => $w->id, 'created_by' => $u->id, 'idempotency_key' => $data['idempotency_key'], 'payload_hash' => $fingerprint, 'occurrences' => $count, 'created_at' => now(), 'updated_at' => now()]);
+            $id = $this->repository->createBatch($w, $u, $data, $fingerprint, $count);
             app(Ledger::class)->audit($u, $w->id, 'recurrence_batch', $id, 'generated', ['occurrences']);
 
             return $count;

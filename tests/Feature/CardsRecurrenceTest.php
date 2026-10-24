@@ -10,6 +10,7 @@ use App\Services\Finance\Cards;
 use App\Services\Finance\DashboardSummary;
 use App\Services\Finance\Ledger;
 use App\Services\Memberships\WorkspaceService;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -31,7 +32,7 @@ class CardsRecurrenceTest extends TestCase
     {
         parent::setUp();
         $this->withoutVite();
-        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-10-14 12:00:00 UTC'));
+        $this->travelTo(CarbonImmutable::parse('2026-10-14 12:00:00 UTC'));
         $this->owner = User::factory()->create(['password' => 'uma-senha-segura-123']);
         $this->workspace = app(WorkspaceService::class)->create($this->owner, ['name' => 'Família', 'timezone' => 'America/Sao_Paulo']);
         $this->account = Account::create(['workspace_id' => $this->workspace->id, 'created_by' => $this->owner->id, 'name' => 'Banco', 'type' => 'checking', 'visibility' => 'shared', 'opening_balance' => '1000.00']);
@@ -128,6 +129,96 @@ class CardsRecurrenceTest extends TestCase
         $this->assertDatabaseCount('recurrence_batches', 0);
     }
 
+    public function test_personal_dashboard_works_with_only_private_resources_and_shared_view_stays_separate(): void
+    {
+        $this->account->update(['visibility' => 'private']);
+        $this->card->update(['visibility' => 'private']);
+        $this->post(route('cards.purchase', $this->card), $this->purchase(['installments' => 1]))->assertRedirect();
+
+        $this->get(route('dashboard', ['month' => '2026-10']))->assertOk()
+            ->assertSee('Minha visão mensal')->assertSee('1000,00')
+            ->assertViewHas('summary', fn ($summary) => $summary['balance'] === '1000.00' && $summary['card_purchases'] === '100.00');
+        $this->get(route('dashboard', ['month' => '2026-10', 'scope' => 'shared']))->assertOk()
+            ->assertSee('Visão mensal compartilhada')
+            ->assertViewHas('summary', fn ($summary) => $summary['balance'] === '0.00' && bccomp($summary['card_purchases'], '0.00', 2) === 0);
+        $this->get(route('dashboard', ['scope' => 'invalid']))->assertSessionHasErrors('scope');
+    }
+
+    public function test_personal_summary_includes_explicit_read_grants_and_excludes_other_private_and_foreign_resources(): void
+    {
+        $creator = User::factory()->create();
+        $this->workspace->memberships()->create(['user_id' => $creator->id, 'role' => 'member', 'status' => 'active', 'permissions' => ['accounts.view', 'transactions.create', 'cards.view', 'cards.purchase']]);
+        $foreignOwner = User::factory()->create();
+        $foreignWorkspace = app(WorkspaceService::class)->create($foreignOwner, ['name' => 'Outro workspace', 'timezone' => 'UTC']);
+        $make = function ($actor, $workspace, $balance, $income, $purchase) {
+            $account = $this->account->replicate();
+            $account->fill(['workspace_id' => $workspace->id, 'created_by' => $actor->id, 'visibility' => 'private', 'opening_balance' => $balance])->save();
+            $card = $this->card->replicate();
+            $card->fill(['workspace_id' => $workspace->id, 'created_by' => $actor->id, 'visibility' => 'private'])->save();
+            app(Ledger::class)->transaction($actor, $workspace, ['account_id' => $account->id, 'type' => 'income', 'status' => 'posted', 'description' => 'Entrada privada', 'amount' => $income, 'date' => '2026-10-14', 'idempotency_key' => (string) Str::uuid()]);
+            app(Cards::class)->purchase($actor, $workspace, $card->id, $this->purchase(['amount' => $purchase, 'installments' => 1]));
+
+            return [$account, $card];
+        };
+        $make($this->owner, $this->workspace, '100.00', '10.00', '11.00');
+        [$grantedAccount, $grantedCard] = $make($creator, $this->workspace, '200.00', '20.00', '22.00');
+        $make($creator, $this->workspace, '300.00', '30.00', '33.00');
+        $make($foreignOwner, $foreignWorkspace, '400.00', '40.00', '44.00');
+        app(Cards::class)->purchase($this->owner, $this->workspace, $this->card->id, $this->purchase(['installments' => 1]));
+        foreach (['account_access' => ['account_id', $grantedAccount->id], 'card_access' => ['card_id', $grantedCard->id]] as $table => [$field, $id]) {
+            DB::table($table)->insert(['workspace_id' => $this->workspace->id, $field => $id, 'user_id' => $this->owner->id, 'granted_by' => $creator->id, 'can_manage' => false, 'created_at' => now(), 'updated_at' => now()]);
+        }
+
+        $service = app(DashboardSummary::class);
+        $personal = $service->forMonth($this->owner, $this->workspace, '2026-10', false);
+        $this->assertSame('1330.00', $personal['balance']);
+        $this->assertSame('30.00', $personal['income']);
+        $this->assertSame('133.00', $personal['card_purchases']);
+        $this->assertSame('133.00', $service->forMonth($this->owner, $this->workspace, '2026-11', false)['card_outstanding']);
+        $shared = $service->forMonth($this->owner, $this->workspace, '2026-10');
+        $this->assertSame('1000.00', $shared['balance']);
+        $this->assertSame('0.00', $shared['income']);
+        $this->assertSame('100.00', $shared['card_purchases']);
+
+        DB::table('account_access')->where('account_id', $grantedAccount->id)->delete();
+        DB::table('card_access')->where('card_id', $grantedCard->id)->delete();
+        $this->get(route('dashboard', ['month' => '2026-10']))->assertOk()
+            ->assertViewHas('summary', fn ($summary) => $summary['balance'] === '1110.00' && $summary['card_purchases'] === '111.00');
+        $this->workspace->memberships()->where('user_id', $this->owner->id)->update(['role' => 'reader', 'permissions' => []]);
+        $this->get(route('dashboard'))->assertOk()
+            ->assertViewHas('summary', fn ($summary) => $summary['balance'] === null && $summary['income'] === null && $summary['card_purchases'] === null);
+    }
+
+    public function test_category_chart_respects_month_scope_reversals_and_permissions(): void
+    {
+        $category = DB::table('categories')->where('workspace_id', $this->workspace->id)->where('name', 'Alimentação')->value('id');
+        $create = function ($account, $amount, $status = 'posted', $date = '2026-10-10') use ($category) {
+            return app(Ledger::class)->transaction($this->owner, $this->workspace, [
+                'account_id' => $account->id, 'category_id' => $category, 'type' => 'expense',
+                'status' => $status, 'description' => 'Despesa', 'amount' => $amount, 'date' => $date,
+                'idempotency_key' => (string) Str::uuid(),
+            ]);
+        };
+        $create($this->account, '80.01');
+        $reversed = $create($this->account, '20.00');
+        app(Ledger::class)->changeStatus($this->owner, $this->workspace, $reversed->id, 'reverse');
+        $create($this->account, '900.00', 'planned');
+        $create($this->account, '700.00', 'posted', '2026-09-10');
+        $private = $this->account->replicate();
+        $private->fill(['name' => 'Privada do gráfico', 'visibility' => 'private'])->save();
+        $create($private, '10.00');
+        $service = app(DashboardSummary::class);
+        $shared = $service->forMonth($this->owner, $this->workspace, '2026-10');
+        $this->assertSame([['name' => 'Alimentação', 'amount' => '80.01', 'percentage' => '100.0000']], $shared['expense_categories']);
+        $this->assertSame('90.01', $service->forMonth($this->owner, $this->workspace, '2026-10', false)['expense_categories'][0]['amount']);
+        $this->get(route('dashboard', ['month' => '2026-10']))->assertOk()->assertSee('Despesas por categorias')->assertSee('expense-donut')->assertSee('Alimentação');
+        $other = User::factory()->create();
+        $this->workspace->memberships()->create(['user_id' => $other->id, 'role' => 'member', 'status' => 'active', 'permissions' => ['accounts.view', 'transactions.view']]);
+        $this->assertSame('80.01', $service->forMonth($other, $this->workspace, '2026-10', false)['expense_categories'][0]['amount']);
+        $this->workspace->memberships()->where('user_id', $other->id)->update(['permissions' => ['accounts.view']]);
+        $this->assertNull($service->forMonth($other, $this->workspace, '2026-10', false)['expense_categories']);
+    }
+
     public function test_monthly_dashboard_excludes_private_values_and_separates_card_consumption_from_payments(): void
     {
         $private = Account::create(['workspace_id' => $this->workspace->id, 'created_by' => $this->owner->id, 'name' => 'Privada', 'type' => 'cash', 'visibility' => 'private', 'opening_balance' => '10000.00']);
@@ -145,6 +236,6 @@ class CardsRecurrenceTest extends TestCase
         $this->assertSame('100.00', $summary['card_purchases']);
         $next = app(DashboardSummary::class)->forMonth($this->owner, $this->workspace, '2026-11');
         $this->assertSame('60.00', $next['card_outstanding']);
-        $this->get(route('dashboard', ['month' => '2026-10']))->assertOk()->assertSee('960,00')->assertDontSee('10500,00');
+        $this->get(route('dashboard', ['month' => '2026-10', 'scope' => 'shared']))->assertOk()->assertSee('960,00')->assertDontSee('10500,00');
     }
 }

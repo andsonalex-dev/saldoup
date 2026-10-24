@@ -38,6 +38,49 @@ class WorkspaceTest extends TestCase
         $this->assertDatabaseCount('workspaces', 1);
     }
 
+    public function test_dashboard_automatically_selects_first_active_workspace_without_setup(): void
+    {
+        $user = User::factory()->create();
+        $inactive = $this->createWorkspace($user, 'Inativo');
+        $inactive->memberships()->update(['status' => 'inactive']);
+        $first = $this->createWorkspace($user, 'Primeiro ativo');
+        $this->createWorkspace($user, 'Segundo ativo');
+
+        $this->actingAs($user)->get(route('dashboard'))->assertOk()
+            ->assertSee($first->name)->assertDontSee('Vamos organizar suas finanças?')
+            ->assertSessionHas('active_workspace_id', $first->id);
+    }
+
+    public function test_login_initializes_workspace_and_preserves_valid_selection(): void
+    {
+        $password = 'uma-senha-segura-local-123';
+        $user = User::factory()->create(['password' => $password]);
+        $first = $this->createWorkspace($user);
+        $second = $this->createWorkspace($user, 'Segundo espaço');
+
+        $this->post(route('login'), ['email' => $user->email, 'password' => $password])
+            ->assertRedirect(route('dashboard'))->assertSessionHas('active_workspace_id', $first->id);
+        $this->get(route('dashboard'))->assertOk()->assertDontSee('Vamos organizar suas finanças?');
+        $this->withSession(['active_workspace_id' => $second->id])->get(route('dashboard'))
+            ->assertOk()->assertSessionHas('active_workspace_id', $second->id)->assertSee($second->name);
+        $this->get(route('workspaces.index'))->assertOk()->assertSee('Criar');
+    }
+
+    public function test_dashboard_replaces_inaccessible_context_only_with_own_active_membership(): void
+    {
+        $user = User::factory()->create();
+        $own = $this->createWorkspace($user, 'Meu orçamento');
+        $foreign = $this->createWorkspace(User::factory()->create(), 'Contexto alheio');
+
+        $this->actingAs($user)->withSession(['active_workspace_id' => $foreign->id])
+            ->get(route('dashboard'))->assertOk()->assertSee($own->name)->assertDontSee($foreign->name)
+            ->assertSessionHas('active_workspace_id', $own->id);
+
+        $own->memberships()->update(['status' => 'inactive']);
+        $this->get(route('dashboard'))->assertOk()->assertSee('Escolher espaço financeiro')
+            ->assertSessionMissing('active_workspace_id');
+    }
+
     public function test_creation_assigns_owner_membership_context_and_minimal_audit_atomically(): void
     {
         $user = User::factory()->create();

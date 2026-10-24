@@ -57,6 +57,9 @@ Route::middleware(NoStore::class)->group(function (): void {
         Route::get('/cartoes', [CardController::class, 'index'])->name('cards.index');
         Route::post('/cartoes', [CardController::class, 'store'])->name('cards.store');
         Route::post('/cartoes/{card}/compras', [CardController::class, 'purchase'])->name('cards.purchase');
+        Route::post('/cartoes/{card}/recorrencias/preparar', [CardController::class, 'prepareRecurrences'])->name('cards.recurrences.prepare');
+        Route::post('/recorrencias-cartao/{recurrence}/encerrar', [CardController::class, 'endRecurrence'])->whereNumber('recurrence')->name('cards.recurrences.end');
+        Route::post('/faturas/{statement}/fechar', [CardController::class, 'close'])->name('cards.close');
         Route::post('/faturas/{statement}/pagamentos', [CardController::class, 'pay'])->name('cards.pay');
         Route::post('/cartoes/{card}/autorizacoes', [CardController::class, 'grant'])->middleware('throttle:10,1')->name('cards.grant');
         Route::delete('/cartoes/{card}/autorizacoes/{user}', [CardController::class, 'revoke'])->middleware('throttle:10,1')->name('cards.revoke');

@@ -2,9 +2,8 @@
 
 namespace App\Console\Commands;
 
-use App\Models\User;
+use App\Services\Admin\UserAdministration;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
@@ -30,11 +29,7 @@ class CreateAdministrator extends Command
 
             return self::FAILURE;
         }
-        DB::transaction(function () use ($data): void {
-            $user = new User($data);
-            $user->forceFill(['is_platform_admin' => true, 'is_active' => true])->save();
-            DB::table('platform_audit_logs')->insert(['actor_id' => $user->id, 'user_id' => $user->id, 'action' => 'local_admin_created', 'changed_fields' => json_encode(['is_platform_admin']), 'created_at' => now()]);
-        });
+        app(UserAdministration::class)->createLocal($data);
         $this->info('Administrador local criado: '.$email);
         if ($this->option('generate-password')) {
             $this->line('Senha gerada: '.$password);

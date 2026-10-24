@@ -8,6 +8,7 @@ use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
 use App\Services\Auth\AuthenticationService;
+use App\Services\Memberships\ActiveWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -28,6 +29,7 @@ class AuthenticationController extends Controller
     {
         $this->authentication->login($request->validated(), $request->ip());
         $request->session()->regenerate();
+        app(ActiveWorkspace::class)->initialize($request);
 
         return redirect()->intended(route('dashboard'));
     }

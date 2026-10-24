@@ -8,7 +8,6 @@ use App\Models\Workspace;
 use App\Services\Memberships\WorkspaceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class WorkspaceController extends Controller
@@ -16,7 +15,7 @@ class WorkspaceController extends Controller
     public function index(Request $request): View
     {
         return view('workspaces.index', [
-            'workspaces' => $request->user()->workspaces()->orderBy('workspaces.name')->paginate(10),
+            'workspaces' => app(WorkspaceService::class)->listing($request->user()),
         ]);
     }
 
@@ -31,7 +30,6 @@ class WorkspaceController extends Controller
     public function show(Request $request, int $workspace): View
     {
         $workspace = $this->accessible($request, $workspace);
-        Gate::authorize('view', $workspace);
 
         return view('workspaces.show', compact('workspace'));
     }
@@ -47,7 +45,6 @@ class WorkspaceController extends Controller
     public function activate(Request $request, int $workspace): RedirectResponse
     {
         $workspace = $this->accessible($request, $workspace);
-        Gate::authorize('view', $workspace);
         $request->session()->put('active_workspace_id', $workspace->id);
 
         return redirect()->route('dashboard')->with('status', 'Espaço financeiro selecionado.');
@@ -55,6 +52,6 @@ class WorkspaceController extends Controller
 
     private function accessible(Request $request, int $id): Workspace
     {
-        return $request->user()->workspaces()->where('workspaces.id', $id)->firstOrFail();
+        return app(WorkspaceService::class)->accessible($request->user(), $id);
     }
 }

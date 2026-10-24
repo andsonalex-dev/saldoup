@@ -6,8 +6,12 @@ use Carbon\CarbonImmutable;
 
 class CardSchedule
 {
-    public function installments(string $amount, int $count): array
+    public function installments(string $amount, int $count, bool $keepAmount = false): array
     {
+        if ($keepAmount) {
+            return array_fill(0, $count, $amount);
+        }
+
         $base = bcdiv($amount, (string) $count, 2);
         $extra = (int) bcmul(bcsub($amount, bcmul($base, (string) $count, 2), 2), '100', 0);
 

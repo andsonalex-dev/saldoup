@@ -9,8 +9,10 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceInvitation;
 use App\Notifications\WorkspaceInvite;
+use App\Services\Finance\DefaultCategories;
 use App\Services\Finance\Ledger;
 use App\Services\Memberships\WorkspaceService;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -31,7 +33,7 @@ class AdministrationFinanceTest extends TestCase
     {
         parent::setUp();
         $this->withoutVite();
-        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-10-14 12:00:00 UTC'));
+        $this->travelTo(CarbonImmutable::parse('2026-10-14 12:00:00 UTC'));
         $this->owner = User::factory()->create(['password' => self::PASSWORD]);
         $this->workspace = app(WorkspaceService::class)->create($this->owner, ['name' => 'Família', 'timezone' => 'America/Sao_Paulo']);
         $this->asUser($this->owner)->withSession(['active_workspace_id' => $this->workspace->id]);
@@ -60,6 +62,60 @@ class AdministrationFinanceTest extends TestCase
     private function payload(Account $a, array $extra = []): array
     {
         return $extra + ['account_id' => $a->id, 'type' => 'expense', 'status' => 'posted', 'description' => 'Mercado', 'amount' => '10,25', 'date' => '2026-10-14', 'idempotency_key' => (string) Str::uuid()];
+    }
+
+    public function test_account_panel_scopes_transactions_to_selected_account_month_and_type(): void
+    {
+        $a = $this->account('Principal');
+        $b = $this->account('Secundária');
+        $ledger = app(Ledger::class);
+        $ledger->transaction($this->owner, $this->workspace, $this->payload($a, ['description' => 'Despesa selecionada']));
+        $ledger->transaction($this->owner, $this->workspace, $this->payload($b, ['description' => 'Movimento de outra conta']));
+        $ledger->transaction($this->owner, $this->workspace, $this->payload($a, ['description' => 'Movimento de outro mês', 'date' => '2026-09-14']));
+        $ledger->transaction($this->owner, $this->workspace, $this->payload($a, ['description' => 'Receita filtrada', 'type' => 'income']));
+        $this->get(route('finance.index', ['account' => $a->id, 'month' => '2026-10', 'filter' => 'expense']))
+            ->assertOk()->assertSee('Criar nova conta')->assertSee('Despesa selecionada')
+            ->assertDontSee('Movimento de outra conta')->assertDontSee('Movimento de outro mês')->assertDontSee('Receita filtrada');
+        $this->get(route('finance.index', ['account' => $a->id, 'search' => 'inexistente']))->assertOk()->assertDontSee('Despesa selecionada');
+        $this->get(route('finance.index', ['month' => 'inválido']))->assertSessionHasErrors('month');
+    }
+
+    public function test_active_account_cannot_expose_private_or_foreign_transactions(): void
+    {
+        $creator = $this->member(['accounts.view']);
+        $private = $this->account('Privada oculta', 'private', $creator);
+        $this->get(route('finance.index', ['account' => $private->id]))->assertNotFound();
+        $other = app(WorkspaceService::class)->create(User::factory()->create(), ['name' => 'Outro', 'timezone' => 'UTC']);
+        $foreign = Account::create(['workspace_id' => $other->id, 'created_by' => $other->owner_id, 'name' => 'Alheia', 'type' => 'cash', 'visibility' => 'shared', 'opening_balance' => '0.00']);
+        $this->get(route('finance.index', ['account' => $foreign->id]))->assertNotFound();
+    }
+
+    public function test_custom_categories_are_scoped_and_duplicates_are_rejected(): void
+    {
+        $this->asUser($this->owner)->post(route('finance.categories.store'), ['name' => 'Despesa personalizada'])->assertRedirect();
+        $this->assertDatabaseHas('categories', ['workspace_id' => $this->workspace->id, 'name' => 'Despesa personalizada']);
+        $this->post(route('finance.categories.store'), ['name' => 'Despesa personalizada'])->assertSessionHasErrors('name');
+        $other = app(WorkspaceService::class)->create($this->owner, ['name' => 'Outro orçamento', 'timezone' => 'UTC']);
+        $this->withSession(['active_workspace_id' => $other->id])->post(route('finance.categories.store'), ['name' => 'Despesa personalizada'])->assertRedirect()->assertSessionDoesntHaveErrors();
+        $this->assertDatabaseHas('categories', ['workspace_id' => $other->id, 'name' => 'Despesa personalizada']);
+        $reader = $this->member(['accounts.view'], 'reader');
+        $this->asUser($reader)->post(route('finance.categories.store'), ['name' => 'Sem autorização'])->assertForbidden();
+        $this->assertDatabaseMissing('categories', ['name' => 'Sem autorização']);
+    }
+
+    public function test_default_categories_are_complete_idempotent_and_support_transactions(): void
+    {
+        $defaults = app(DefaultCategories::class);
+        $defaults->ensure($this->workspace->id);
+        $defaults->ensure($this->workspace->id);
+        $this->assertSame(79, DB::table('categories')->where('workspace_id', $this->workspace->id)->count());
+        $category = DB::table('categories')->where('workspace_id', $this->workspace->id)->where('name', 'Moradia / Aluguel')->sole();
+        $a = $this->account();
+        $this->post(route('finance.transactions.store'), $this->payload($a, ['category_id' => $category->id, 'status' => 'planned']))->assertRedirect();
+        $tx = FinancialTransaction::sole();
+        $this->assertSame('2026-10-14', $tx->expected_date->format('Y-m-d'));
+        $this->assertSame($category->id, $tx->category_id);
+        $this->get(route('finance.index', ['account' => $a->id]))->assertOk()->assertSee('Moradia / Aluguel');
     }
 
     public function test_platform_panel_is_restricted_and_admin_does_not_get_financial_access(): void

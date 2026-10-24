@@ -3,19 +3,21 @@
 namespace App\Services\Auth;
 
 use App\Models\User;
+use App\Repositories\Auth\AuthenticationRepository;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class AuthenticationService
 {
+    public function __construct(private readonly AuthenticationRepository $repository) {}
+
     public function register(array $data): User
     {
-        $user = User::create($data);
+        $user = $this->repository->createUser($data);
         event(new Registered($user));
 
         return $user;
@@ -45,7 +47,7 @@ class AuthenticationService
     public function resetPassword(array $credentials): bool
     {
         $status = Password::reset($credentials, function (User $user, string $password): void {
-            $user->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
+            $this->repository->updatePassword($user, $password);
             event(new PasswordReset($user));
         });
 

@@ -670,6 +670,13 @@ select {
 }
 
 input[type="checkbox"] {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    padding: 0;
+    margin: 0;
+    flex: 0 0 auto;
+    vertical-align: middle;
     accent-color: var(--purple);
 }
 
@@ -953,3 +960,57 @@ button,
 .category-empty { padding: 3rem 0; text-align: center; color: var(--muted); font-size: .85rem; }
 @media (max-width: 1200px) { .monthly-details { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .monthly-overview, .monthly-details { grid-template-columns: 1fr; } .monthly-totals { gap: .7rem; } }
+
+/* Debt registration and informed balance history. */
+.debt-create { margin-top: 1.5rem; }
+.debt-create h2, .debt-section-title { font-size: 1.1rem; font-weight: 600; margin: 1rem 0; }
+.debt-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem 1.25rem; margin-top: 1rem; }
+.debt-form > input[type="hidden"] { display: none; }
+.debt-full-width { grid-column: 1 / -1; }
+.debt-checkbox { display: flex; align-items: center; gap: .65rem; }
+.debt-checkbox > span { flex: 1; min-width: 0; }
+.debt-form > button { justify-self: start; }
+.debt-table-scroll { overflow-x: auto; margin: 1.25rem 0; }
+.debt-table { width: 100%; min-width: 48rem; border-collapse: collapse; background: white; font-size: .85rem; }
+.debt-table th, .debt-table td { padding: 1rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.debt-table th { font-weight: 600; color: var(--muted); }
+.debt-table small { display: block; color: var(--muted); margin-top: .35rem; }
+.debt-table td { overflow-wrap: anywhere; min-width: 8rem; }
+.debt-facts { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 1rem 0; }
+.debt-facts dt { font-size: .8rem; color: var(--muted); }
+.debt-facts dd { margin: .3rem 0; }
+@media (max-width: 640px) { .debt-form { grid-template-columns: minmax(0, 1fr); } }
+
+/* Keep page content and form controls inside their padded containers. */
+.app-body .welcome {
+    width: 100%;
+    min-width: 0;
+}
+
+.app-body .welcome > .workspace-panel {
+    min-width: 0;
+    padding: clamp(1rem, 2vw, 1.5rem);
+    overflow-wrap: anywhere;
+}
+
+.app-body section.metric-card {
+    padding: 1.3rem;
+}
+
+.app-body .workspace-panel :is(input, select, textarea),
+.debt-form > div,
+.card-form-grid > div {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.create-card > form.card-form-grid {
+    width: min(44rem, calc(100vw - 6rem));
+}
+
+@media (max-width: 700px) {
+    .create-card > form.card-form-grid {
+        width: 100%;
+        max-width: 100%;
+    }
+}

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\UserAdministrationController;
 use App\Http\Controllers\Auth\AuthenticationController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Debts\DebtController;
 use App\Http\Controllers\Finance\CardController;
 use App\Http\Controllers\Finance\FinanceController;
 use App\Http\Controllers\Memberships\InvitationController;
@@ -11,7 +12,7 @@ use App\Http\Controllers\Memberships\WorkspaceController;
 use App\Http\Middleware\NoStore;
 use Illuminate\Support\Facades\Route;
 
-foreach (['workspace', 'member', 'account', 'statement', 'card', 'invitation', 'user', 'transaction'] as $parameter) {
+foreach (['workspace', 'member', 'account', 'statement', 'card', 'invitation', 'user', 'transaction', 'debt'] as $parameter) {
     Route::pattern($parameter, '[0-9]+');
 }
 
@@ -54,6 +55,10 @@ Route::middleware(NoStore::class)->group(function (): void {
         Route::post('/financas/lancamentos', [FinanceController::class, 'store'])->name('finance.transactions.store');
         Route::post('/financas/lancamentos/{transaction}/situacao', [FinanceController::class, 'status'])->name('finance.transactions.status');
         Route::post('/financas/transferencias', [FinanceController::class, 'transfer'])->name('finance.transfers.store');
+        Route::get('/dividas', [DebtController::class, 'index'])->name('debts.index');
+        Route::post('/dividas', [DebtController::class, 'store'])->name('debts.store');
+        Route::get('/dividas/{debt}', [DebtController::class, 'show'])->name('debts.show');
+        Route::post('/dividas/{debt}/saldos', [DebtController::class, 'balance'])->name('debts.balances.store');
         Route::get('/cartoes', [CardController::class, 'index'])->name('cards.index');
         Route::post('/cartoes', [CardController::class, 'store'])->name('cards.store');
         Route::post('/cartoes/{card}/compras', [CardController::class, 'purchase'])->name('cards.purchase');

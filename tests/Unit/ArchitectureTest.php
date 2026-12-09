@@ -13,7 +13,7 @@ class ArchitectureTest extends TestCase
         foreach (['Http/Controllers', 'Services'] as $directory) {
             foreach ($this->sources($directory) as $path => $source) {
                 $this->assertDoesNotMatchRegularExpression('/\bDB::(?:table|select|insert|update|delete|statement)\s*\(/', $source, $path);
-                $this->assertDoesNotMatchRegularExpression('/\b(?:Account|CreditCard|FinancialTransaction|AuditLog|WorkspaceInvitation|Workspace|User)::(?:where\w*|create|query|find\w*|orderBy|with)\s*\(/', $source, $path);
+                $this->assertDoesNotMatchRegularExpression('/\b(?:Account|CreditCard|FinancialTransaction|AuditLog|WorkspaceInvitation|Workspace|User|Debt|DebtBalance)::(?:where\w*|create|query|find\w*|orderBy|with)\s*\(/', $source, $path);
             }
         }
     }

@@ -24,6 +24,7 @@
                 <a href="{{ route('dashboard') }}" @if(request()->routeIs('dashboard')) aria-current="page" @endif>Painel</a>
                 @if($navigationPermissions['accounts.view'] ?? false)<a href="{{ route('finance.index') }}" @if(request()->routeIs('finance.*')) aria-current="page" @endif>Contas e lançamentos</a>@endif
                 @if($navigationPermissions['cards.view'] ?? false)<a href="{{ route('cards.index') }}" @if(request()->routeIs('cards.*')) aria-current="page" @endif>Cartões</a>@endif
+                @if($navigationPermissions['debts.view'] ?? false)<a href="{{ route('debts.index') }}" @if(request()->routeIs('debts.*')) aria-current="page" @endif>Dívidas</a>@endif
                 <a href="{{ route('workspaces.index') }}" @if(request()->routeIs('workspaces.*')) aria-current="page" @endif>Espaços</a>
                 @if($navigationPermissions['members.manage'] ?? false)<a href="{{ route('members.index', $navigationWorkspace) }}" @if(request()->routeIs('members.*')) aria-current="page" @endif>Permissões</a>@endif
                 @if(auth()->user()->is_platform_admin)<a href="{{ route('admin.users.index') }}" @if(request()->routeIs('admin.*')) aria-current="page" @endif>Administração</a>@endif

@@ -12,7 +12,7 @@ class Permissions
 {
     public function __construct(private readonly PermissionsRepository $repository) {}
 
-    public const LABELS = ['accounts.adjust' => 'Informar saldo atual e registrar ajuste manual', 'cards.view' => 'Visualizar cartões autorizados', 'cards.create' => 'Criar cartões', 'cards.purchase' => 'Registrar compras em cartões autorizados', 'cards.pay' => 'Pagar faturas autorizadas', 'accounts.view' => 'Visualizar contas autorizadas', 'accounts.create' => 'Criar contas', 'accounts.update' => 'Editar contas autorizadas', 'transactions.view' => 'Visualizar lançamentos autorizados', 'transactions.create' => 'Criar lançamentos', 'transactions.reverse' => 'Efetivar, cancelar e estornar lançamentos', 'members.manage' => 'Gerenciar membros e convites'];
+    public const LABELS = ['debts.view' => 'Visualizar dívidas autorizadas', 'debts.create' => 'Cadastrar dívidas', 'debts.update' => 'Registrar saldos de dívidas autorizadas', 'accounts.adjust' => 'Informar saldo atual e registrar ajuste manual', 'cards.view' => 'Visualizar cartões autorizados', 'cards.create' => 'Criar cartões', 'cards.purchase' => 'Registrar compras em cartões autorizados', 'cards.pay' => 'Pagar faturas autorizadas', 'accounts.view' => 'Visualizar contas autorizadas', 'accounts.create' => 'Criar contas', 'accounts.update' => 'Editar contas autorizadas', 'transactions.view' => 'Visualizar lançamentos autorizados', 'transactions.create' => 'Criar lançamentos', 'transactions.reverse' => 'Efetivar, cancelar e estornar lançamentos', 'members.manage' => 'Gerenciar membros e convites'];
 
     public function membership(User $user, Workspace $workspace): ?WorkspaceMember
     {
@@ -32,7 +32,7 @@ class Permissions
 
                 continue;
             }
-            if ($member->role === WorkspaceRole::Reader && ! in_array($permission, ['accounts.view', 'transactions.view', 'cards.view'], true)) {
+            if ($member->role === WorkspaceRole::Reader && ! in_array($permission, ['accounts.view', 'transactions.view', 'cards.view', 'debts.view'], true)) {
                 continue;
             }
             if ($permission === 'members.manage' && $member->role !== WorkspaceRole::Administrator) {

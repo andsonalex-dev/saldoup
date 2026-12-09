@@ -20,6 +20,8 @@ services:
       MYSQL_USER: saldoup
       MYSQL_PASSWORD: local-development-only
       MYSQL_ROOT_PASSWORD: local-root-only
+    ports:
+      - "127.0.0.1:3307:3306"
     volumes:
       - mysql_data:/var/lib/mysql
       - ./docker/mysql/init-testing.sql:/docker-entrypoint-initdb.d/init-testing.sql:ro

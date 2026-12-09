@@ -90,7 +90,7 @@ class MemberService
     {
         $data['permissions'] = array_values(array_unique($data['permissions'] ?? []));
         if ($data['role'] === 'reader') {
-            $data['permissions'] = array_values(array_intersect($data['permissions'], ['accounts.view', 'transactions.view', 'cards.view']));
+            $data['permissions'] = array_values(array_intersect($data['permissions'], ['accounts.view', 'transactions.view', 'cards.view', 'debts.view']));
         }
         if ($data['role'] !== 'administrator') {
             $data['permissions'] = array_values(array_diff($data['permissions'], ['members.manage']));

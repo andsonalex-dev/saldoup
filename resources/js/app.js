@@ -46,7 +46,7 @@ function initializeMoneyInputs() {
     document.querySelectorAll('input[inputmode="decimal"]').forEach(input => {
         const initialDigits = moneyDigits(input.value);
         input.dataset.moneyDigits = initialDigits ?? '0';
-        input.value = formatMoneyDigits(input.dataset.moneyDigits);
+        if (input.value !== '' || input.required) input.value = formatMoneyDigits(input.dataset.moneyDigits);
         input.setCustomValidity(initialDigits === null ? 'Informe um valor válido com até duas casas decimais.' : '');
 
         function updateAmount(nextDigits) {
@@ -65,7 +65,11 @@ function initializeMoneyInputs() {
         input.addEventListener('beforeinput', event => {
             if (event.inputType.startsWith('delete')) {
                 event.preventDefault();
-                updateAmount(input.dataset.moneyDigits.slice(0, -1) || '0');
+                if (!input.required && input.dataset.moneyDigits.length <= 1) {
+                    input.dataset.moneyDigits = '0';
+                    input.value = '';
+                    input.setCustomValidity('');
+                } else updateAmount(input.dataset.moneyDigits.slice(0, -1) || '0');
             } else if (event.inputType.startsWith('insert') && event.inputType !== 'insertFromPaste') {
                 event.preventDefault();
                 const digits = (event.data ?? '').replace(/\D/g, '');
@@ -76,11 +80,16 @@ function initializeMoneyInputs() {
         });
         input.addEventListener('paste', event => {
             event.preventDefault();
-            const digits = (event.clipboardData?.getData('text') ?? '').replace(/\D/g, '');
-            if (digits) updateAmount(input.dataset.moneyDigits + digits);
+            const pasted = (event.clipboardData?.getData('text') ?? '').trim();
+            const digits = moneyDigits(pasted);
+            if (digits === null || pasted === '') {
+                input.setCustomValidity('Informe um valor válido com até duas casas decimais.');
+                return;
+            }
+            updateAmount(digits);
         });
         input.form?.addEventListener('submit', () => {
-            input.value = formatMoneyDigits(input.dataset.moneyDigits, false);
+            if (input.value !== '') input.value = formatMoneyDigits(input.dataset.moneyDigits, false);
         });
     });
 }
@@ -120,4 +129,20 @@ document.querySelectorAll('[data-card-purchase]').forEach(form => {
     }
     [recurring, installment, duration].forEach(input => input.addEventListener('change', updateOptions));
     updateOptions();
+});
+
+
+// Custom debt kinds remain server-validated when JavaScript is unavailable.
+document.querySelectorAll('[data-debt-type]').forEach(form => {
+    const kind = form.querySelector('[data-debt-kind]');
+    const group = form.querySelector('[data-custom-debt-kind]');
+    const input = group.querySelector('input');
+    function updateCustomKind() {
+        const other = kind.value === 'other';
+        group.hidden = !other;
+        input.disabled = !other;
+        input.required = other;
+    }
+    kind.addEventListener('change', updateCustomKind);
+    updateCustomKind();
 });

@@ -111,7 +111,7 @@
   passivo do cartão e não é registrado novamente como despesa de consumo.
 - Juros, multas, rotativo e estornos de cartão permanecem desabilitados até
   definição própria. Não projetar ou lançar encargos automaticamente.
-- Recorrências mensais/semanais geram previstos por ação manual, até término
+- Recorrências de contas mensais/semanais geram previstos por ação manual, até término
   explícito, em lotes de até 120 ocorrências. Em meses curtos, a data mensal
   é limitada ao último dia, preservando o dia original nas ocorrências futuras.
   Identificadores estáveis impedem duplicação de ocorrências; não depende de cron.
@@ -122,9 +122,98 @@
   A projeção das contas soma receitas previstas e subtrai despesas previstas
   no mês; faturas pendentes aparecem separadamente, sem integração automática
   à projeção nesta etapa. A previsão completa de caixa pertence à Fase 2.
+- A visão pessoal do painel usa as mesmas fórmulas, aplicadas a todas as
+  contas/cartões que o usuário pode visualizar no workspace ativo: compartilhados,
+  privados próprios e privados com autorização explícita. Não cria novas
+  permissões nem concede acesso privado ao proprietário do workspace. Seus
+  totais são individuais e não são indicadores familiares compartilhados.
 - Auditoria e timestamps técnicos em UTC, inclusive sessão MySQL; datas de
   movimentos são datas civis do workspace. Indicadores de aberto/fechado/vencido
   usam a data atual no fuso do workspace.
 
 Estas decisões não habilitam cobranças/licenças nem encerram as pendências
 comerciais, de segundo fator, hospedagem e validação externa.
+
+
+## 12. Parcelas restantes, assinaturas de cartão e fechamento manual
+
+Decisões confirmadas em 20/10/2026:
+
+- Compra parcelada permite dividir o valor total (regra anterior de centavos) ou
+  manter o valor informado em cada parcela. R$ 500,00 com 2 parcelas no modo
+  manter registra total de R$ 1.000,00 e duas parcelas de R$ 500,00. A soma é
+  validada no limite DECIMAL(15,2); não usa float.
+- Para cadastrar somente parcelas restantes, a quantidade representa apenas as
+  parcelas a lançar. A data informada define a primeira atribuição de fatura
+  pelas regras do cartão; meses anteriores não são reconstruídos. O registro
+  representa o saldo de compras incluído, não o total histórico desconhecido.
+- Parcelamento e recorrência são mutuamente exclusivos, também no servidor.
+- Assinatura é uma regra mensal de valor positivo, data inicial e prazo opcional
+  de 1 a 120 meses (inclui o primeiro mês), ou sem prazo até encerramento.
+  Em meses curtos, preservar o dia original usando o último dia disponível.
+- Regras de cartão não confirmam compras ao serem cadastradas. Preparar um mês
+  gera apenas as faturas necessárias às datas daquele mês, sem criar compras ou
+  um lote de faturas futuras; preparação é manual, limitada ao mês atual ou
+  anterior, idempotente, sem cron ou worker. O ciclo de fechamento pode atribuir
+  uma cobrança a uma fatura do mês seguinte.
+- Antes de fechar, conferir todas as ocorrências atribuídas à fatura: confirmar,
+  ajustar o valor apenas daquela ocorrência ou desmarcar a cobrança naquele mês.
+  Ajustes não alteram o valor padrão; desmarcar não encerra a regra. Ocorrências
+  desconsideradas permanecem auditadas, sem compra nem obrigação financeira.
+- Somente cobranças confirmadas entram no consumo e nos valores da fatura.
+  Pendentes são rascunhos identificados, sem impacto em saldo ou indicadores;
+  a interface alerta que não estão incluídas nos totais. O fechamento aplica as
+  confirmações e grava usuário/data atomicamente, sem duplicar reenvios.
+- O fechamento é manual, a partir da data de fechamento configurada, exigindo
+  confirmação de conferência inclusive sem recorrências. Uma fatura já fechada
+  não recebe novas compras/parcelas/recorrências. Não há reabertura neste fluxo.
+  Faturas existentes não são fechadas retroativamente pela migration.
+- Pagamentos conservam as regras anteriores (inclusive pagamento em fatura
+  aberta); fechamento manual não altera valores já pagos nem baixa de caixa.
+- Encerrar assinatura interrompe ocorrências posteriores à data civil atual do
+  workspace. Ocorrências anteriores, cobranças confirmadas e auditoria ficam
+  preservadas. Cobranças do mês ainda pendentes podem ser desmarcadas na revisão.
+- Autorizações de leitura/gestão e membership ativa são verificadas no servidor;
+  usa-se a permissão existente de registrar compras para gerir recorrências e
+  conferir/fechar faturas autorizadas. Acesso somente de leitura não fecha faturas.
+
+
+## 13. Cadastro informativo de dívidas — primeiro incremento da Fase 2
+
+Direção de 24/10/2026: dívida pessoal ou familiar por checkbox de compartilhamento;
+credor identificado por nome e natureza (cartão, empréstimo bancário, consignado
+ou outro credor). Vínculo opcional a uma conta ou cartão existente, nunca aos
+dois simultaneamente. Não pressupõe integração com banco ou instituição externa.
+
+- Desmarcado significa `private`, acessível apenas ao criador neste incremento;
+  marcado significa `shared`, acessível aos membros com `debts.view` no workspace.
+  Proprietário/administrador não recebe acesso privado automático. Autorizações
+  privadas para terceiros e alteração de visibilidade ficam para fluxo futuro.
+- `debts.create` cadastra; `debts.update` registra novos saldos autorizados;
+  ambas exigem também leitura. Leitor nunca grava, mesmo com flags de mutação.
+- Vincular recurso exige acesso de leitura ao recurso no mesmo workspace.
+  Dívida familiar não vincula conta/cartão privado. Consultar dívida não concede
+  permissão para consultar o recurso; o nome vinculado só aparece a quem puder lê-lo.
+- BRL, DECIMAL(15,2), sem float nem arredondamento silencioso. Valor original
+  opcional, positivo quando conhecido; ausente permanece nulo, sem reconstrução.
+  Saldo informado é não negativo; zero não gera pagamento nem baixa automática.
+- Cada saldo tem data civil de referência, origem textual e situação de atraso
+  informada naquela data. Atraso não é calculado por vencimentos neste incremento.
+  Não registrar referência futura nem anterior à origem conhecida da dívida.
+- Saldos são acrescentados ao histórico, sem sobrescrever. O mais recente usa
+  a maior data de referência e, em empate, o último ID. Registro retroativo
+  não substitui automaticamente o saldo com referência mais recente.
+- Cadastro e snapshots são transacionais, auditados e idempotentes; mesma chave
+  com dados diferentes é rejeitada. Logs guardam nomes dos campos, sem valores,
+  descrição da dívida ou origem financeira completa no contexto de auditoria.
+- Vínculo é informativo: não criar compras, faturas, pagamentos, juros, multas,
+  programação de obrigações ou movimentos bancários. Consignado não gera um
+  segundo desconto em folha. Integração de caixa depende de incremento próprio.
+- Documentos e CPF continuam adiados. Fonte é uma descrição textual de origem,
+  sem upload de arquivos, número de documento ou segredo de acesso.
+
+- Em “Outros”, exigir descrição livre do tipo da dívida (até 100 caracteres).
+  Credor pode ser parente, amigo, agiota ou outro credor particular, sem vínculo
+  obrigatório com instituição, conta ou cartão. O texto é classificatório e
+  não define juros/encargos nem muda visibilidade. Tipos padronizados ignoram
+  esse campo; registros antigos sem descrição não são reconstruídos.

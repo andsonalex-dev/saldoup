@@ -36,6 +36,17 @@ services:
     ports:
       - "127.0.0.1:8025:8025"
 
+  structurizr:
+    image: structurizr/structurizr:2026.09.19
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    command: ["local"]
+    environment:
+      STRUCTURIZR_EDITABLE: "false"
+    ports:
+      - "127.0.0.1:8091:8080"
+    volumes:
+      - ./docs/arquitetura:/usr/local/structurizr
+
   node:
     image: node:22-bookworm-slim
     profiles: [tools]

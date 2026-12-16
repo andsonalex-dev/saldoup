@@ -90,6 +90,13 @@ A estrutura exata e os relacionamentos devem ser definidos por incrementos, com 
 5. Provedor de hospedagem e disponibilidade real de PHP, cron, extensões, SSH e configuração do document root.
 
 ### Direção de implementação confirmada
+- O painel inicia na visão pessoal, reunindo todos os recursos autorizados do
+  usuário no workspace ativo. A visão compartilhada permanece separada e
+  exclui recursos privados, inclusive quando autorizados ao usuário.
+- Ao entrar, usuários com participação ativa em algum workspace acessam o
+  painel sem a etapa de escolha/criação. Preservar o contexto válido da sessão;
+  na ausência dele, selecionar o primeiro workspace ativo por ordem de criação
+  (ID). Trocar ou criar outros espaços continua disponível em Espaços.
 - Desenvolvimento e testes locais com Docker, PHP 8.4 e MySQL; validação da KingHost antes do deploy.
 - Autenticação atual por e-mail e senha; login por código de e-mail em atualização futura. Segundo fator permanece a definir.
 - Durante o desenvolvimento local, não haverá cobrança ou bloqueios de licença. Esta decisão não define um plano comercial; regras de licença precisam ser definidas e implementadas antes da publicação.
@@ -102,3 +109,68 @@ A estrutura exata e os relacionamentos devem ser definidos por incrementos, com 
   A lógica de aceitação e a captura local de e-mail podem ser testadas antes.
 - Pagamentos parciais sem encargos automáticos e recorrências manuais de
   previstos aprovados; detalhes no item 11 de `FINANCIAL_RULES.md`.
+
+- Cartões: modo de valor total ou valor por parcela, inclusive cadastro apenas
+  das parcelas restantes; assinaturas mensais com prazo opcional e conferência
+  manual de cobranças antes do fechamento explícito da fatura. Preparação de um
+  mês por vez, sem automação dependente de cron; ver seção 12 de FINANCIAL_RULES.md.
+
+
+### Situação após revisão local — 24/10/2026
+
+O núcleo local da Fase 1 está implementado e passou pela suíte automatizada
+(82 testes PHP, 590 assertions; 6 testes do service worker). Permanecem abertos
+segundo fator, planos/licenças, homologação PWA/acessibilidade e validações
+externas de SMTP/hospedagem, além dos requisitos transversais de publicação.
+A Fase 1 não está formalmente encerrada nem homologada para produção.
+
+Primeiro incremento da Fase 2 implementado localmente: cadastro de dívidas com
+valor original opcional e histórico de saldos informados, preservando origem,
+data e isolamento por workspace. Permissões e visibilidade estão descritas
+na seção 13 de `FINANCIAL_RULES.md`. Simulações, negociações e integração com obrigações entram em
+incrementos posteriores, sujeitos às definições de `FINANCIAL_RULES.md`.
+O acompanhamento detalhado está em `IMPLEMENTATION.md` e `PENDING_BY_PHASE.md`.
+
+
+### Contexto histórico de auditoria — 24/10/2026
+
+Eventos novos guardam contexto mínimo com nome do autor, papel e status da
+membership, nome/fuso do workspace e ID/nome do proprietário no momento da
+gravação. O contexto reflete o estado após a operação, dentro da transação;
+não é um diff de valores anteriores/novos nem prova do papel anterior à ação.
+A auditoria da plataforma guarda nomes do autor e do usuário afetado e o papel
+de plataforma do autor. IDs, ações, datas e campos alterados permanecem.
+
+Registros antigos continuam sem snapshot; não preencher com dados atuais como
+se fossem históricos. Nenhum novo acesso à auditoria é concedido por isso.
+Classificação pessoal/familiar ainda exige campo explícito e definição própria;
+não deduzir pela quantidade de membros. Proprietário do workspace não é
+necessariamente o futuro titular de cobrança.
+
+CPF e demais documentos ficam adiados para o futuro módulo financeiro/de
+assinaturas. Nesse incremento futuro, definir cadastro do titular e referência
+ou identificação mascarada apropriada na auditoria; esta decisão não autoriza
+copiar documentos completos para logs. Não coletar documentos neste incremento.
+
+
+### Dívidas pessoais e familiares — primeiro incremento da Fase 2
+
+- Tela Dívidas com cadastro, listagem paginada e histórico de saldos informados.
+- Checkbox “Compartilhar com a família” desmarcado por padrão. Dívidas pessoais
+  ficam restritas ao criador nesta etapa; familiares exigem permissão de consulta.
+- Credor por nome, natureza de cartão/empréstimo bancário/consignado/outro;
+  associação opcional e informativa a uma conta ou cartão autorizado.
+- Valor original e data de origem opcionais, sem principal presumido; saldo atual
+  com data, origem textual e checkbox de atraso informado pelo usuário.
+- Atualizações preservam histórico; não geram caixa, faturas ou desconto em folha.
+- Simulações, negociações, anexos, autorização privada para terceiros e integração
+  ao fluxo de caixa permanecem para próximos incrementos. CPF continua adiado.
+
+
+### Tipos livres de dívida
+
+A opção “Outros” exige um tipo descrito pelo usuário (até 100 caracteres),
+como empréstimo de parente, amigo ou credor particular. Credor pode ser pessoa
+ou instituição; conta/cartão continuam opcionais. O tipo aparece na listagem
+e no detalhe, sem criar regras de juros, pagamentos ou compartilhamento.
+Registros antigos de “Outros” sem descrição permanecem legíveis.

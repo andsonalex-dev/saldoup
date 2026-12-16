@@ -39,6 +39,34 @@ boot do volume MySQL. Em volumes existentes, aplique manualmente
 Não execute testes contra banco de produção. `docker compose down` preserva
 o volume de dados.
 
+## Arquitetura
+
+O Structurizr inicia com `docker compose up -d` e pode ser acessado em
+http://localhost:8091. O modelo C4 versionado está em
+[`docs/arquitetura/workspace.dsl`](docs/arquitetura/workspace.dsl) e o
+[documento de arquitetura](docs/arquitetura/documentacao/01-arquitetura.md)
+também está disponível na seção Documentation da ferramenta. As decisões
+arquiteturais estão em [`docs/arquitetura/adrs/`](docs/arquitetura/adrs/)
+e na seção Decisions do Structurizr.
+
+Os diagramas são gerados automaticamente; edite o DSL e atualize o navegador
+para visualizar alterações. A interface de edição de layout está desabilitada.
+O serviço é exclusivamente local, sem autenticação, restrito ao loopback e
+não deve ser publicado na internet nem incluído no deploy de produção. Se a
+porta 8091 estiver ocupada, ajuste o mapeamento local em `compose.yaml`.
+
+Para uma nova decisão, adicione um Markdown numerado na pasta de ADRs, seguindo
+o formato existente (compatível com adr-tools), e registre contexto, decisão,
+consequências e fontes. A data identifica o registro; decisões históricas
+devem indicar quando a data original for desconhecida. Não reescreva uma
+decisão substituída: registre a nova e relacione as duas.
+
+Para validar o modelo:
+
+```bash
+docker compose run --rm --no-deps structurizr validate -workspace /usr/local/structurizr/workspace.dsl
+```
+
 ## Autenticação local
 
 Cadastro em http://localhost:8000/cadastro e login em

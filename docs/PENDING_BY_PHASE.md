@@ -4,65 +4,86 @@ Fonte funcional: `PRODUCT.md` e `FINANCIAL_RULES.md`. Este arquivo acompanha
 o que falta implementar ou validar; não substitui as regras de domínio.
 Itens ainda abertos não devem ser apresentados como concluídos.
 
+Revisão em 24/10/2026: `[x]` indica implementação/documentação com evidência
+local; não significa homologação de produção. A suíte PHP passou com 82 testes
+(590 assertions), e os 6 testes automatizados do service worker passaram.
+Detalhes e comandos em `IMPLEMENTATION.md`.
+
 ## Fase 1 — Base e controle
 
 ### Administração e acesso
 
-- [ ] Painel da plataforma para usuários, ativação, papéis e bloqueios,
+- [x] Contexto histórico mínimo nos novos eventos de auditoria de workspace e
+  plataforma; snapshots antigos ausentes permanecem nulos, sem reconstrução.
+- [ ] No futuro módulo financeiro/de assinaturas, definir cadastro do titular,
+  documentos necessários e referência/identificação mascarada na auditoria.
+- [ ] Definir campo explícito pessoal/familiar antes de incluí-lo nos snapshots.
+
+- [x] Painel da plataforma para usuários, ativação, papéis e bloqueios,
   separado dos papéis familiares e sem acesso financeiro rotineiro.
-- [ ] Comando seguro para criar administrador local, sem substituir a conta
+- [x] Comando seguro para criar administrador local, sem substituir a conta
   pessoal existente nem manter senha padrão no código.
-- [ ] Painel familiar para configurar permissões por membro no workspace.
-- [ ] Validar permissões no servidor em todas as consultas e mutações.
-- [ ] Convites por e-mail com token protegido, expiração, uso único,
+- [x] Painel familiar para configurar permissões por membro no workspace.
+- [x] Verificar permissões no servidor nos fluxos implementados, com testes
+  de acesso, mutações e isolamento; repetir para novos incrementos.
+- [x] Convites por e-mail com token protegido, expiração, uso único,
   validação do destinatário e proteção contra tentativas/reenvios.
-- [ ] Aceitação, cancelamento e tratamento de convites duplicados.
-- [ ] Remoção de membros com reautenticação e auditoria, sem apagar histórico.
-- [ ] Transferência segura de propriedade com auditoria.
-- [ ] Visibilidade privada/compartilhada e autorização explícita por recurso.
-- [ ] Confirmar em testes que o proprietário não acessa automaticamente
+- [x] Aceitação, cancelamento e tratamento de convites duplicados.
+- [x] Remoção de membros com reautenticação e auditoria, sem apagar histórico.
+- [x] Transferência segura de propriedade com auditoria.
+- [x] Visibilidade privada/compartilhada e autorização explícita por recurso.
+- [x] Confirmar em testes que o proprietário não acessa automaticamente
   registros privados de outros membros.
-- [ ] Testar localmente a lógica de convites e captura de e-mails.
+- [x] Testar localmente a lógica de convites e o envio de notificações
+  com destinatário correto; entrega SMTP externa ainda a validar.
 - [ ] Validar entrega real de convites e recuperação após configurar SMTP.
 - [ ] Definir e implementar política de segundo fator; login futuro por
   código de e-mail não equivale sozinho a dois fatores.
 
 ### Contas e lançamentos
 
-- [ ] Contas correntes, poupança, espécie e investimentos com saldo manual.
-- [ ] Saldo inicial, moeda BRL e valores DECIMAL com aritmética decimal segura.
-- [ ] Documentar precisão, arredondamento e limites de entrada aprovados.
-- [ ] Categorias e lançamentos de receita/despesa previstos e efetivados.
-- [ ] Cancelamentos, ajustes, estornos e preservação da trilha de auditoria.
-- [ ] Definir tratamento explícito de valores negativos e reembolsos.
-- [ ] Transferências atômicas com privacidade consistente nos dois lados,
+- [x] Contas correntes, poupança, espécie e investimentos com saldo manual.
+- [x] Saldo inicial, moeda BRL e valores DECIMAL com aritmética decimal segura.
+- [x] Documentar precisão, arredondamento e limites de entrada aprovados.
+- [x] Categorias e lançamentos de receita/despesa previstos e efetivados.
+- [x] Cancelamentos, ajustes, estornos e preservação da trilha de auditoria.
+- [x] Documentar o tratamento vigente: movimentos com valor positivo, estorno
+  vinculado ao original e rejeição de saldo inicial/manual negativo (seção 11).
+- [x] Transferências atômicas com privacidade consistente nos dois lados,
   sem classificá-las como receita/despesa ou alterar patrimônio agregado.
-- [ ] Recorrência com ocorrências identificáveis e proteção contra duplicação.
-- [ ] Idempotência, constraints, foreign keys e índices por workspace.
-- [ ] Testes de centavos, duplicidades, autorização e isolamento por workspace.
+- [x] Recorrência com ocorrências identificáveis e proteção contra duplicação.
+- [x] Idempotência, constraints, foreign keys e índices por workspace.
+- [x] Testes de centavos, duplicidades, autorização e isolamento por workspace.
 
 ### Cartões e dashboard
 
-- [ ] Múltiplos cartões com limites, fechamento e vencimento configurados.
-- [ ] Compras e parcelas cuja soma feche exatamente o valor total.
-- [ ] Documentar atribuição de parcelas às faturas, dia de fechamento e
+- [x] Múltiplos cartões com limites, fechamento e vencimento configurados.
+- [x] Compras e parcelas cuja soma feche exatamente o valor total.
+- [x] Documentar atribuição de parcelas às faturas, dia de fechamento e
   tratamento de meses curtos conforme regras aprovadas.
-- [ ] Faturas abertas, fechadas, parcialmente pagas, pagas e vencidas.
-- [ ] Pagamentos com saída de caixa e baixa do passivo, sem duplicar consumo.
-- [ ] Definir estornos, juros, multas, pagamento parcial e rotativo antes
-  de implementar seus efeitos financeiros.
-- [ ] Dashboard com saldos, contas a pagar/receber, faturas e visão mensal.
-- [ ] Origem explicável dos totais e distinção entre previsto e efetivado.
-- [ ] Agregados familiares excluem valores privados, conforme decisão confirmada.
-- [ ] Testes de fechamento, parcelas e pagamentos sem dupla contagem.
+- [x] Faturas abertas, fechadas, parcialmente pagas, pagas e vencidas.
+- [x] Pagamentos com saída de caixa e baixa do passivo, sem duplicar consumo.
+- [x] Implementar pagamento parcial conforme seção 11. Estornos de cartão,
+  juros, multas e rotativo permanecem desabilitados até definição própria.
+- [x] Dashboard com saldos, contas a pagar/receber, faturas e visão mensal.
+- [x] Origem explicável dos totais e distinção entre previsto e efetivado.
+- [x] Agregados familiares excluem valores privados, conforme decisão confirmada.
+- [x] Testes de fechamento, parcelas e pagamentos sem dupla contagem.
 
 ### PWA e encerramento do MVP
 
-- [ ] Manifest, ícones, instalação sob HTTPS e atualização controlada.
-- [ ] Service worker com cache somente de assets estáticos e shell público.
-- [ ] Aviso offline sem lançamentos financeiros offline ou sincronização.
-- [ ] Testar ausência de dados financeiros, tokens, PDFs e páginas privadas
-  em Cache Storage; manter respostas sensíveis com `no-store`.
+- [ ] Preparar aplicação e banco exclusivos de teste, isolados das bases de
+  desenvolvimento e produção, antes de ampliar o `saldoup-qa` com testes de
+  navegador que gravem dados. Usar dados fictícios e executar os fluxos de
+  cadastro, login, contas, lançamentos, cartões e dívidas nesse ambiente.
+- [x] Manifest, ícones e mecanismo de atualização controlada.
+- [ ] Homologar instalação e atualização sob HTTPS em navegador real.
+- [x] Service worker com cache somente de assets estáticos e shell público.
+- [x] Aviso offline sem lançamentos financeiros offline ou sincronização.
+- [x] Testes automatizados de restrição de cache e fallback público offline;
+  respostas sensíveis com `no-store`.
+- [ ] Inspecionar Cache Storage em navegador real após navegação autenticada,
+  logout e atualização, confirmando ausência de dados financeiros e tokens.
 - [ ] Validar instalação Android/desktop e documentar limitações do iOS.
 - [ ] Revisar responsividade, teclado, contraste, labels e feedback de erros.
 - [ ] Definir planos, preços, limites de membros e política de licença vencida.
@@ -71,14 +92,23 @@ Itens ainda abertos não devem ser apresentados como concluídos.
 - [ ] Verificar todos os critérios de aceitação do MVP no `PRODUCT.md`.
 
 Durante o desenvolvimento local, cobrança e bloqueios de licença estão
-adiados por autorização do responsável. Autenticação atual por e-mail/senha
-e base de workspaces já foram entregues; a Fase 1 ainda não está concluída.
+adiados por autorização do responsável. O núcleo financeiro e de acesso está
+implementado e testado localmente; a Fase 1 ainda não está formalmente concluída.
 
 ## Fase 2 — Planejamento e dívidas
 
-- [ ] Cadastro de dívidas com credor, natureza, datas, moeda, origem e
+Primeiro incremento local implementado: cadastro de dívidas e snapshots de
+saldos informados, com valor original opcional. O avanço local não encerra
+a Fase 1 nem autoriza publicação.
+
+- [x] Permissões e visibilidade do domínio de dívidas (seção 13 das regras).
+- [x] Testar cadastro sem principal conhecido, precisão, histórico, duplicidades,
+  membership, privacidade e isolamento por workspace no primeiro incremento.
+- [x] Cadastro de dívidas com credor, natureza, datas, moeda, origem e
   saldo informado; valor original opcional, sem principal presumido.
-- [ ] Histórico de snapshots com data e origem do saldo informado.
+- [x] Histórico de snapshots com data e origem do saldo informado.
+- [ ] Validar telas de dívidas em navegador/celular.
+- [ ] Fluxo de autorização privada para terceiros, se necessário.
 - [ ] Simulações claramente rotuladas, com hipóteses compatíveis com contrato.
 - [ ] Convenções de taxas efetivas/nominais e conversões aprovadas e testadas.
 - [ ] Não apresentar estimativa como saldo oficial do credor.
